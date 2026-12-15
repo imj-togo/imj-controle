@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#002A7D">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; }
+  html, body { height: 100%; overscroll-behavior-y: contain; }
   body {
     font-family: -apple-system, Segoe UI, Roboto, sans-serif;
     background: #F6F9FB;
@@ -76,11 +76,21 @@ function ouvrirOnglet(nom) {
     cadre.className = "actif";
     document.getElementById("pages").appendChild(cadre);
   }
-  history.replaceState(null, "", `#${nom}`);
+  history.replaceState(history.state, "", `#${nom}`);     // garde la protection du bouton « retour »
   try { localStorage.setItem(CLE_ONGLET, nom); } catch (e) {}
 }
 
 window.addEventListener("hashchange", () => ouvrirOnglet(location.hash.slice(1)));
+
+// Le bouton « retour » du téléphone : sans Internet, un retour touché par erreur quittait l'appli
+// pour une page « hors ligne » et la saisie commencée était perdue. Il ne quitte plus l'appli.
+// La garde se pose au premier appui (le navigateur ignore celle posée sans geste) ; les deux
+// onglets la posent aussi quand on touche leur écran.
+function poserGardeRetour() {
+  if (!(history.state && history.state.garde)) history.pushState({ garde: true }, "", location.hash || "#");
+}
+window.addEventListener("click", poserGardeRetour, true);
+window.addEventListener("popstate", poserGardeRetour);
 
 let ongletDeDepart = location.hash.slice(1);
 if (!PAGES[ongletDeDepart]) {

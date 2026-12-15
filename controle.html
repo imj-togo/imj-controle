@@ -14,6 +14,8 @@ else document.documentElement.classList.add("integre");
 </script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* Tirer la page vers le bas ne la recharge plus (sans Internet, la saisie était perdue). */
+  html, body { overscroll-behavior-y: contain; }
   body {
     font-family: -apple-system, Segoe UI, Roboto, sans-serif;
     background: #F6F9FB;
@@ -321,6 +323,10 @@ async function seConnecter() {
   const sessionExistante = await lireObjet("session", "controleur");
   if (sessionExistante && sessionExistante.code === code && sessionExistante.empreinte === empreinteSaisie) {
     // Reconnexion sans réseau : on fait confiance à la session gardée dans le téléphone.
+    if (sessionExistante.verrouillee) {
+      delete sessionExistante.verrouillee;
+      await stockerObjet("session", sessionExistante);
+    }
     afficherApp(sessionExistante);
     return;
   }
@@ -380,12 +386,32 @@ async function seDeconnecter() {
   const avertissement = enAttente > 0
     ? `${enAttente} contrôle(s) ne sont pas encore envoyés : ils restent dans le téléphone et partiront après la reconnexion.\n\n`
     : "";
-  if (!confirm(`${avertissement}Se déconnecter ? Il faudra Internet pour se reconnecter.`)) return;
-  await supprimerObjet("session", "controleur");
+  if (!confirm(`${avertissement}Se déconnecter ? Il faudra ton mot de passe pour revenir.`)) return;
+  // L'appli se ferme tout de suite, mais la session n'est effacée que si Internet passe : sans réseau,
+  // un « Se déconnecter » touché par erreur bloquait le contrôleur jusqu'au retour d'Internet.
+  const sessionFermee = await lireObjet("session", "controleur");
+  if (sessionFermee) {
+    sessionFermee.verrouillee = true;
+    await stockerObjet("session", sessionFermee);
+  }
   sessionCourante = null;
   document.getElementById("ecran-app").className = "cache";
   document.getElementById("ecran-connexion").className = "visible";
   document.getElementById("login-mdp").value = "";
+  if (await internetPasse()) {
+    const session = await lireObjet("session", "controleur");
+    if (session && session.verrouillee) await supprimerObjet("session", "controleur");
+  }
+}
+
+// Internet passe-t-il vraiment ? (navigator.onLine dit vrai avec un réseau qui ne passe pas.)
+async function internetPasse() {
+  try {
+    await fetchAvecDelai(`${SUPABASE_URL}/auth/v1/health`, { headers: { apikey: SUPABASE_ANON_KEY }, cache: "no-store" }, 10000);
+    return true;
+  } catch (erreur) {
+    return false;
+  }
 }
 
 async function afficherApp(session) {
@@ -772,8 +798,11 @@ async function envoyerLesControles() {
 (async () => {
   await ouvrirBaseLocale();
   const session = await lireObjet("session", "controleur");
-  if (session) afficherApp(session);
+  if (session && !session.verrouillee) afficherApp(session);     // fermée par « Se déconnecter » : mot de passe
 })();
+
+// Le bouton « retour » du téléphone : voir index.html (la garde est posée par l'appli autour des onglets).
+window.addEventListener("click", () => { try { parent.poserGardeRetour(); } catch (e) {} }, true);
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

@@ -15,6 +15,8 @@ else document.documentElement.classList.add("integre");
 </script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* Tirer la page vers le bas ne la recharge plus (sans Internet, la saisie était perdue). */
+  html, body { overscroll-behavior-y: contain; }
   body {
     font-family: -apple-system, Segoe UI, Roboto, sans-serif;
     background: #F6F9FB;
@@ -617,6 +619,9 @@ function demanderReconnexion(nombre) {
   messageEl.className = "erreur";
   messageEl.textContent = `Ta connexion a expire. Retape ton mot de passe avec Internet : les ${nombre} carnet(s) en attente partiront juste apres. Ils restent dans le telephone.`;
 }
+
+// Le bouton « retour » du téléphone : voir index.html (la garde est posée par l'appli autour des onglets).
+window.addEventListener("click", () => { try { parent.poserGardeRetour(); } catch (e) {} }, true);
 
 function seDeconnecter() {
   document.getElementById("ecran-app").className = "cache";
