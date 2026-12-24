@@ -102,6 +102,35 @@ else document.documentElement.classList.add("integre");
   /* Dans IMJ Controle, le bandeau du haut est celui de l'appli : on ne garde que le nom du controleur. */
   .integre header { padding: 8px 20px; }
   .integre header h1 { display: none; }
+  #barre-vues { display: flex; gap: 8px; padding: 12px 16px 0; max-width: 480px; margin: 0 auto; }
+  #barre-vues button { margin: 0; background: transparent; color: #0548B3; border: 1px solid #0548B3; }
+  #barre-vues button.actif { background: #0548B3; color: white; }
+  .filtres { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .filtres button { width: auto; margin: 0; padding: 9px 12px; font-size: 13px; background: #EFF2F6; color: #212529; }
+  .filtres button.actif { background: #005FDE; color: white; }
+  .page-core { border-top: 1px solid #E4E9F0; padding: 12px 0; }
+  .page-core .titre-page { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; }
+  .choix { display: flex; gap: 6px; margin-top: 8px; }
+  .choix button { margin: 0; padding: 11px 6px; font-size: 13px; background: white; color: #0548B3; border: 1px solid #0548B3; }
+  .choix button.choisi { background: #0548B3; color: white; }
+  .deux-champs { display: flex; gap: 8px; }
+  .deux-champs > div { flex: 1; min-width: 0; }
+  .deux-boutons { display: flex; gap: 8px; }
+  .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .photos .vignette img { width: 100%; height: 90px; object-fit: cover; border-radius: 8px; display: block; }
+  .photos .vignette button { margin-top: 4px; padding: 7px 4px; font-size: 12px; }
+  .photos .vignette span { display: block; font-size: 12px; color: #4A4A4A; }
+  .point { font-size: 14px; line-height: 1.45; padding: 10px 0; border-bottom: 1px solid #E4E9F0; }
+  #appareil { position: fixed; inset: 0; z-index: 60; background: #000000; color: white; }
+  #appareil.visible { display: flex; flex-direction: column; }
+  #appareil .vue { flex: 1; min-height: 0; position: relative; }
+  #appareil video, #appareil .vue img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #appareil p { padding: 10px 14px; font-size: 14px; text-align: center; }
+  #appareil .actions { display: flex; gap: 10px; padding: 0 14px; }
+  #appareil .actions.cache { display: none; }
+  #appareil button:disabled { opacity: 0.4; }
+  #appareil button.secondaire { color: white; border-color: white; }
+  #appareil > button { width: auto; margin: 10px 14px 16px; }
 </style>
 </head>
 <body>
@@ -110,9 +139,9 @@ else document.documentElement.classList.add("integre");
   <main style="padding-top: 60px;">
     <div class="carte">
       <h2 style="text-align:center; font-size:20px;">IMJ Contrôle terrain</h2>
-      <p class="discret" style="text-align:center; margin-bottom:10px;">Réservé au contrôleur d'IMJ</p>
-      <label>Code du contrôleur</label>
-      <input type="text" id="login-code" autocapitalize="characters" autocomplete="off" placeholder="ex : CT001">
+      <p class="discret" style="text-align:center; margin-bottom:10px;">Réservé au contrôle d'IMJ</p>
+      <label>Ton code</label>
+      <input type="text" id="login-code" autocapitalize="characters" autocomplete="off" placeholder="ex : AG001 ou CT001">
       <label>Mot de passe</label>
       <input type="password" id="login-mdp">
       <button onclick="seConnecter()">Se connecter</button>
@@ -128,69 +157,122 @@ else document.documentElement.classList.add("integre");
     <div class="sous-titre" id="header-nom"></div>
   </header>
 
-  <main>
+  <div id="barre-vues">
+    <button type="button" id="vers-liste" class="actif" onclick="montrerVue('liste')">Clients</button>
+    <button type="button" id="vers-envoi" onclick="montrerVue('envoi')">Envoyer</button>
+  </div>
+
+  <main id="vue-liste">
     <div class="carte">
-      <h2>1. Avant de partir : la liste des carnets</h2>
       <p id="liste-etat" class="discret"></p>
       <button class="secondaire" onclick="mettreAJourListe()">Télécharger la liste (Internet)</button>
       <p id="liste-message" class="succes"></p>
     </div>
-
-    <div class="carte" id="carte-recherche">
-      <h2>2. Chez le client : trouver le carnet</h2>
-      <label>Agent</label>
-      <select id="recherche-agent" onchange="afficherResultats()"></select>
-      <label>Numéro du carnet ou nom du client</label>
-      <input type="search" id="recherche-texte" placeholder="ex : 3045 ou AKPON" oninput="afficherResultats()" autocomplete="off">
+    <div class="carte">
+      <input type="search" id="recherche-texte" placeholder="Numéro ou nom" aria-label="Numéro ou nom" oninput="nombreMontre = MAX_RESULTATS; afficherResultats()" autocomplete="off">
+      <select id="recherche-agent" aria-label="Agent" onchange="nombreMontre = MAX_RESULTATS; afficherResultats()" style="margin-top:8px;"></select>
+      <div class="filtres" id="filtres"></div>
       <p id="recherche-compte" class="discret" style="margin-top:8px;"></p>
       <div id="recherche-resultats"></div>
-      <button id="bouton-carnet-absent" class="secondaire cache" onclick="ouvrirCarnetAbsent()">Ce carnet n'est pas dans la liste : le signaler</button>
+      <button type="button" id="bouton-plus" class="secondaire cache" onclick="nombreMontre += MAX_RESULTATS; afficherResultats()">Voir la suite</button>
+      <button type="button" class="secondaire" onclick="ouvrirCarnetAbsent()">Carnet pas dans la liste</button>
     </div>
+  </main>
 
-    <div class="carte cache" id="carte-fiche">
+  <main id="vue-fiche" class="cache">
+    <button type="button" class="secondaire" style="margin:0 0 12px;" onclick="fermerFiche()">Revenir à la liste</button>
+    <div class="carte">
       <h2 id="fiche-titre"></h2>
       <div id="fiche-details"></div>
-      <div id="fiche-saisie">
-        <div class="checkbox-ligne">
-          <input type="checkbox" id="fiche-non-vu" onchange="basculerNonVu()">
-          <label for="fiche-non-vu">Le client n'a pas pu montrer son carnet</label>
-        </div>
-        <div id="fiche-bloc-valeur">
-          <label id="fiche-libelle-valeur"></label>
-          <input type="number" id="fiche-valeur" inputmode="numeric" min="0">
-        </div>
-        <label>Observation (ce que dit le client, ce que tu remarques)</label>
-        <textarea id="fiche-observation" rows="2"></textarea>
-        <button onclick="enregistrerControle()">Enregistrer ce contrôle</button>
-        <p id="fiche-message" class="erreur"></p>
-      </div>
-      <div id="fiche-resultat"></div>
-      <button class="secondaire" onclick="fermerFiche()">Revenir à la recherche</button>
     </div>
+    <div id="fiche-saisie">
+      <div class="carte">
+        <div class="checkbox-ligne" style="margin:0;">
+          <input type="checkbox" id="fiche-non-vu" onchange="basculerNonVu()">
+          <label for="fiche-non-vu">Le client n'a pas montré son carnet</label>
+        </div>
+      </div>
+      <div id="fiche-carnet">
+        <div class="carte cache" id="carte-pages">
+          <h2 id="pages-titre"></h2>
+          <div id="fiche-pages"></div>
+        </div>
+        <div class="carte" id="carte-en-cours">
+          <h2>Page en cours sur le carnet</h2>
+          <div id="fiche-bloc-numero" class="cache">
+            <label for="fiche-numero-vu">Numéro lu sur le carnet</label>
+            <input type="text" id="fiche-numero-vu" autocomplete="off" oninput="garderBrouillon()">
+          </div>
+          <label for="fiche-valeur" id="fiche-libelle-valeur">Cases cochées (0 à 31)</label>
+          <input type="number" id="fiche-valeur" inputmode="numeric" min="0" max="31" oninput="garderBrouillon()">
+        </div>
+      </div>
+      <div class="carte cache" id="carte-points">
+        <h2>À vérifier aussi</h2>
+        <div id="fiche-points"></div>
+      </div>
+      <div class="carte">
+        <h2>Photos du carnet</h2>
+        <div id="fiche-photos" class="photos"></div>
+        <div class="deux-boutons">
+          <button type="button" class="secondaire" onclick="photographier('')">Prendre une photo</button>
+          <button type="button" class="secondaire" onclick="choisirPhoto('')">Galerie</button>
+        </div>
+        <input type="file" accept="image/*" multiple id="photo-galerie" class="cache" aria-label="Choisir des photos">
+        <input type="file" accept="image/*" capture="environment" id="photo-telephone" class="cache" aria-label="Appareil du téléphone">
+      </div>
+      <div class="carte">
+        <label for="fiche-observation" style="margin-top:0;">Remarque (ce que dit le client)</label>
+        <textarea id="fiche-observation" rows="2" oninput="garderBrouillon()"></textarea>
+        <button onclick="enregistrerControle()">Enregistrer</button>
+        <p id="fiche-message" class="erreur" aria-live="polite"></p>
+      </div>
+    </div>
+    <div id="fiche-resultat"></div>
+  </main>
 
+  <main id="vue-envoi" class="cache">
     <div class="carte">
-      <h2>3. Au retour : envoyer au bureau</h2>
+      <h2>Dans ton téléphone</h2>
       <p id="controles-resume" class="discret"></p>
       <div id="controles-liste"></div>
       <button onclick="envoyerAuBureau()">Envoyer au bureau (Internet)</button>
-      <p id="envoi-message" class="succes"></p>
+      <p id="envoi-message" class="succes" aria-live="polite"></p>
     </div>
-
     <button class="rouge" style="margin-top:20px;" onclick="seDeconnecter()">Se déconnecter</button>
   </main>
+
+  <div id="appareil" class="cache" role="dialog" aria-label="Appareil photo">
+    <p id="appareil-message"></p>
+    <div class="vue">
+      <video id="appareil-video" autoplay playsinline muted></video>
+      <img id="appareil-apercu" alt="Photo prise" class="cache">
+    </div>
+    <div id="appareil-prise" class="actions">
+      <button type="button" class="secondaire" onclick="fermerAppareil(null)">Annuler</button>
+      <button type="button" id="appareil-declencheur" onclick="declencherPhoto()">Prendre</button>
+    </div>
+    <div id="appareil-choix" class="actions cache">
+      <button type="button" class="secondaire" onclick="reprendrePhoto()">Reprendre</button>
+      <button type="button" onclick="fermerAppareil(photoPrise)">Garder</button>
+    </div>
+    <button type="button" class="secondaire" onclick="utiliserAppareilDuTelephone()">Photo floue ? Utiliser l'appareil du téléphone</button>
+  </div>
 </div>
 
 <script>
 const SUPABASE_URL = "https://kguscrexaptukrrgyymt.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtndXNjcmV4YXB0dWtycmd5eW10Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcxNzc5MzksImV4cCI6MjEwMjc1MzkzOX0.lT0P_-yZUXpXqdrSYckAsRh9SWtbN3tUiuzl1Y_nvU4";
 const DOMAINE_CONTROLEUR = "imj-controle.local";
+const DOMAINE_AGENT = "imj-mobile.local";      // un agent autorisé (AG001) entre avec son mot de passe habituel
 const TAILLE_PAGE = 1000;
 const MAX_RESULTATS = 40;
-const JOURS_GARDES = 7;
+const JOURS_GARDES = 30;           // un client reste « Vu » un mois
+const JOURS_PHOTOS_GARDEES = 7;    // après l'envoi
 
 let bdLocale;
 let sessionCourante = null;
-let carnets = [];        // la liste emportée, gardée en mémoire pour chercher vite
+let carnets = [];        // les fiches emportées, gardée en mémoire pour chercher vite
 let carnetOuvert = null; // le carnet affiché dans la fiche
 
 // --- Base gardée dans le téléphone ------------------------------------------
@@ -209,12 +291,14 @@ async function fetchAvecDelai(url, options = {}, delaiMs = 30000) {
 
 function ouvrirBaseLocale() {
   return new Promise((resolve, reject) => {
-    const requete = indexedDB.open("imj_controle_terrain", 1);
+    const requete = indexedDB.open("imj_controle_terrain", 2);
     requete.onupgradeneeded = (e) => {
       const bd = e.target.result;
       if (!bd.objectStoreNames.contains("session")) bd.createObjectStore("session", { keyPath: "cle" });
       if (!bd.objectStoreNames.contains("reglages")) bd.createObjectStore("reglages", { keyPath: "cle" });
-      if (!bd.objectStoreNames.contains("carnets")) bd.createObjectStore("carnets", { keyPath: "numero_carnet" });
+      if (bd.objectStoreNames.contains("carnets")) bd.deleteObjectStore("carnets");      // l'ancienne liste, remplacée par les fiches
+      if (!bd.objectStoreNames.contains("fiches")) bd.createObjectStore("fiches", { keyPath: "cle" });
+      if (!bd.objectStoreNames.contains("photos")) bd.createObjectStore("photos", { keyPath: "cle" });
       if (!bd.objectStoreNames.contains("controles")) bd.createObjectStore("controles", { keyPath: "id_local" });
     };
     requete.onsuccess = (e) => { bdLocale = e.target.result; resolve(); };
@@ -282,6 +366,8 @@ function dateDuJour() {
   return `${d.getFullYear()}-${deuxChiffres(d.getMonth() + 1)}-${deuxChiffres(d.getDate())}`;
 }
 
+function dateLocale(d) { return `${d.getFullYear()}-${deuxChiffres(d.getMonth() + 1)}-${deuxChiffres(d.getDate())}`; }
+
 function heureActuelle() {
   const d = new Date();
   return `${deuxChiffres(d.getHours())}:${deuxChiffres(d.getMinutes())}`;
@@ -296,8 +382,6 @@ function dateLisible(iso) {
 function sansAccents(texte) {
   return (texte || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
 }
-
-function unite(typeCarnet) { return typeCarnet === "bloque" ? "F" : "case(s)"; }
 
 function element(balise, classe, texte) {
   const el = document.createElement(balise);
@@ -335,7 +419,7 @@ async function seConnecter() {
     const reponse = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
       method: "POST",
       headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ email: `${code.toLowerCase()}@${DOMAINE_CONTROLEUR}`, password: motDePasse }),
+      body: JSON.stringify({ email: `${code.toLowerCase()}@${/^AG/.test(code) ? DOMAINE_AGENT : DOMAINE_CONTROLEUR}`, password: motDePasse }),
     });
     if (!reponse.ok) {
       messageEl.textContent = "Code ou mot de passe incorrect.";
@@ -343,8 +427,8 @@ async function seConnecter() {
     }
     const donnees = await reponse.json();
     const metadonnees = (donnees.user && donnees.user.app_metadata) || {};
-    if (metadonnees.role !== "controleur") {
-      messageEl.textContent = "Cet accès n'est pas celui d'un contrôleur.";
+    if (metadonnees.role !== "controleur" && !(await compteAutorise(code, donnees.access_token))) {
+      messageEl.textContent = "Ce compte n'est pas autorisé à faire les contrôles.";
       return;
     }
     const session = {
@@ -361,6 +445,15 @@ async function seConnecter() {
   } catch (erreur) {
     messageEl.textContent = "Pas de connexion Internet. Elle est nécessaire pour la première connexion.";
   }
+}
+
+// Le bureau décide quels agents peuvent contrôler (sql/controle_terrain_photos.sql).
+async function compteAutorise(code, jeton) {
+  const reponse = await fetchAvecDelai(`${SUPABASE_URL}/rest/v1/rpc/controle_autorise`, {
+    method: "POST", headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ code_demande: code }),
+  }, 15000);
+  return reponse.ok && (await reponse.json()) === true;
 }
 
 async function obtenirJeton() {
@@ -382,7 +475,7 @@ async function obtenirJeton() {
 }
 
 async function seDeconnecter() {
-  const enAttente = (await listerObjets("controles")).filter((c) => c.statut_local !== "envoye").length;
+  const enAttente = (await listerObjets("controles")).filter((c) => c.statut_local === "en_attente").length;
   const avertissement = enAttente > 0
     ? `${enAttente} contrôle(s) ne sont pas encore envoyés : ils restent dans le téléphone et partiront après la reconnexion.\n\n`
     : "";
@@ -419,115 +512,142 @@ async function afficherApp(session) {
   document.getElementById("header-nom").textContent = `${session.nom} (${session.code})`;
   document.getElementById("ecran-connexion").className = "cache";
   document.getElementById("ecran-app").className = "visible";
+  await reprendreAnciensControles();
   await chargerListe();
   await nettoyerVieuxControles();
   await rafraichirControles();
+  // Demande au téléphone de ne pas effacer les contrôles et les photos quand la place manque.
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
 
-// --- 1. La liste des carnets ---------------------------------------------------
+// --- Les trois vues --------------------------------------------------------------
+
+function montrerVue(nom) {
+  for (const vue of ["liste", "fiche", "envoi"]) document.getElementById(`vue-${vue}`).className = vue === nom ? "visible" : "cache";
+  document.getElementById("vers-liste").className = nom === "envoi" ? "" : "actif";
+  document.getElementById("vers-envoi").className = nom === "envoi" ? "actif" : "";
+  if (nom === "liste") afficherResultats();
+  if (nom === "envoi") rafraichirControles();
+  window.scrollTo(0, 0);
+}
+
+function francs(montant) { return `${Math.round(montant || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} F`; }
+
+// --- 1. La liste des clients ---------------------------------------------------
+
+const FILTRES = { a_voir: "À voir", bloque: "Bloqués", a_retrouver: "Pas dans Core", vus: "Vus" };
+let filtre = "a_voir";
+let nombreMontre = MAX_RESULTATS;
 
 async function chargerListe() {
-  carnets = (await listerObjets("carnets")).sort((a, b) => a.numero_carnet - b.numero_carnet);
-  const etat = await lireObjet("reglages", "liste");
+  // Ce qui a le plus d'argent à vérifier vient en premier.
+  carnets = (await listerObjets("fiches")).sort((a, b) => b.total - a.total || a.nom.localeCompare(b.nom));
+  const etat = await lireObjet("reglages", "liste-fiches");
   const etatEl = document.getElementById("liste-etat");
   if (!etat || carnets.length === 0) {
-    etatEl.textContent = "Aucune liste dans ce téléphone. Télécharge-la au bureau, avec Internet, avant de partir.";
+    etatEl.textContent = "Aucune liste dans ce téléphone. Télécharge-la avec Internet avant de partir.";
   } else {
     const d = new Date(etat.date);
-    etatEl.textContent = `Liste du ${dateLisible(etat.date)} à ${deuxChiffres(d.getHours())} h ${deuxChiffres(d.getMinutes())} : ${carnets.length} carnet(s). Télécharge-la à nouveau avant chaque tournée.`;
+    etatEl.textContent = `Liste du ${dateLisible(dateLocale(d))} à ${deuxChiffres(d.getHours())} h ${deuxChiffres(d.getMinutes())} : ${carnets.length} fiches. Télécharge-la avant chaque tournée.`;
   }
-
   const selectAgent = document.getElementById("recherche-agent");
   const choixPrecedent = selectAgent.value;
   selectAgent.innerHTML = "";
   selectAgent.appendChild(new Option("Tous les agents", ""));
   const agents = new Map();
-  for (const c of carnets) agents.set(c.code_agent, c.nom_agent || c.code_agent);
-  for (const [code, nom] of [...agents.entries()].sort()) selectAgent.appendChild(new Option(`${code} — ${nom}`, code));
+  for (const c of carnets) if (c.code_agent) agents.set(c.code_agent, c.nom_agent || c.code_agent);
+  for (const [code, nom] of [...agents.entries()].sort()) selectAgent.appendChild(new Option(`${code} : ${nom}`, code));
   selectAgent.value = agents.has(choixPrecedent) ? choixPrecedent : "";
-  afficherResultats();
+  await afficherResultats();
 }
 
 async function mettreAJourListe() {
   const messageEl = document.getElementById("liste-message");
-  messageEl.className = "succes";
-  messageEl.textContent = "Téléchargement en cours...";
+  const dire = (texte, erreur) => { messageEl.className = erreur ? "erreur" : "succes"; messageEl.textContent = texte; };
+  dire("Téléchargement en cours...");
   try {
     const jeton = await obtenirJeton();
-    if (!jeton) {
-      messageEl.className = "erreur";
-      messageEl.textContent = "Ta connexion a expiré : déconnecte-toi puis reconnecte-toi avec Internet.";
-      return;
-    }
+    if (!jeton) { dire("Ta connexion a expiré : déconnecte-toi puis reconnecte-toi avec Internet.", true); return; }
     const recus = [];
     for (let debut = 0; ; debut += TAILLE_PAGE) {
       const reponse = await fetchAvecDelai(
-        `${SUPABASE_URL}/rest/v1/controle_carnets?select=*&order=numero_carnet.asc&limit=${TAILLE_PAGE}&offset=${debut}`,
-        { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${jeton}` } },
-        20000
-      );
-      if (!reponse.ok) {
-        messageEl.className = "erreur";
-        messageEl.textContent = `Le bureau n'a pas pu donner la liste (réponse ${reponse.status}). La liste d'avant est gardée.`;
-        return;
-      }
+        `${SUPABASE_URL}/rest/v1/controle_fiches?select=contenu&order=cle.asc&limit=${TAILLE_PAGE}&offset=${debut}`,
+        { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${jeton}` } }, 30000);
+      if (!reponse.ok) { dire(`Le bureau n'a pas pu donner la liste (réponse ${reponse.status}). La liste d'avant est gardée.`, true); return; }
       const page = await reponse.json();
-      recus.push(...page);
+      recus.push(...page.map((ligne) => ligne.contenu));
       if (page.length < TAILLE_PAGE) break;
     }
-    if (recus.length === 0) {
-      messageEl.className = "erreur";
-      messageEl.textContent = "Le bureau n'a encore envoyé aucun carnet. La liste d'avant est gardée.";
-      return;
-    }
-    await remplacerMagasin("carnets", recus);
-    await stockerObjet("reglages", { cle: "liste", date: new Date().toISOString(), nombre: recus.length });
+    if (recus.length === 0) { dire("Le bureau n'a encore envoyé aucune fiche. La liste d'avant est gardée.", true); return; }
+    await remplacerMagasin("fiches", recus);
+    await stockerObjet("reglages", { cle: "liste-fiches", date: new Date().toISOString(), nombre: recus.length });
     await chargerListe();
-    messageEl.textContent = `${recus.length} carnet(s) dans le téléphone. Tu peux partir sans réseau.`;
+    dire(`${recus.length} fiches dans le téléphone. Tu peux partir sans réseau.`);
   } catch (erreur) {
-    messageEl.className = "erreur";
-    messageEl.textContent = "Pas de connexion Internet : la liste d'avant est gardée.";
+    dire("Pas de connexion Internet : la liste d'avant est gardée.", true);
   }
 }
 
-// --- 2. Trouver un carnet ------------------------------------------------------
+function resumeDeLaFiche(fiche) {
+  if (fiche.etat === "a_retrouver") return "Pas encore dans Core";
+  const morceaux = [fiche.type === "bloque" ? "Bloqué" : null];
+  if (fiche.type !== "bloque" && fiche.pages.length) morceaux.push(`${fiche.pages.length} page${fiche.pages.length > 1 ? "s" : ""} pas retirée${fiche.pages.length > 1 ? "s" : ""}`);
+  if (fiche.total) morceaux.push(francs(fiche.total));
+  if (fiche.points.length) morceaux.push(`${fiche.points.length} point${fiche.points.length > 1 ? "s" : ""} à vérifier`);
+  if (fiche.etat === "pas_actif") morceaux.push("pas de carnet actif");
+  return morceaux.filter(Boolean).join(", ") || "Page en cours à compter";
+}
+
+let numeroAffichage = 0;
 
 async function afficherResultats() {
-  const conteneur = document.getElementById("recherche-resultats");
-  const compteEl = document.getElementById("recherche-compte");
-  const boutonAbsent = document.getElementById("bouton-carnet-absent");
-  conteneur.innerHTML = "";
-  boutonAbsent.className = "secondaire cache";
-
+  const affichage = ++numeroAffichage;      // deux frappes rapides : seule la dernière s'affiche
+  const controles = await listerObjets("controles");
+  if (affichage !== numeroAffichage) return;
+  const vus = new Set(controles.filter((c) => c.statut_local !== "brouillon").map((c) => c.cle));
+  const commences = new Set(controles.filter((c) => c.statut_local === "brouillon").map((c) => c.cle));
   const agent = document.getElementById("recherche-agent").value;
   const texte = sansAccents(document.getElementById("recherche-texte").value.trim());
-  if (carnets.length === 0) { compteEl.textContent = ""; return; }
-
-  const controlesDuJour = new Set(
-    (await listerObjets("controles")).filter((c) => c.date_controle === dateDuJour()).map((c) => c.numero_carnet)
-  );
   const duBonAgent = carnets.filter((c) => !agent || c.code_agent === agent);
-  if (!texte) {
-    const faits = duBonAgent.filter((c) => controlesDuJour.has(c.numero_carnet)).length;
-    compteEl.textContent = `${duBonAgent.length} carnet(s), dont ${faits} contrôlé(s) aujourd'hui. Tape un numéro ou un nom.`;
-    return;
+  const garde = {
+    a_voir: (c) => !vus.has(c.cle), bloque: (c) => c.type === "bloque" && !vus.has(c.cle),
+    a_retrouver: (c) => c.etat === "a_retrouver" && !vus.has(c.cle), vus: (c) => vus.has(c.cle),
+  };
+
+  const filtresEl = document.getElementById("filtres");
+  filtresEl.innerHTML = "";
+  for (const [cle, titre] of Object.entries(FILTRES)) {
+    const bouton = element("button", cle === filtre ? "actif" : "", `${titre} (${duBonAgent.filter(garde[cle]).length})`);
+    bouton.type = "button";
+    bouton.setAttribute("aria-pressed", cle === filtre);
+    bouton.onclick = () => { filtre = cle; nombreMontre = MAX_RESULTATS; afficherResultats(); };
+    filtresEl.appendChild(bouton);
   }
 
-  const trouves = duBonAgent.filter((c) => String(c.numero_carnet).startsWith(texte) || sansAccents(c.nom_client).includes(texte));
-  compteEl.textContent = trouves.length > MAX_RESULTATS
-    ? `${trouves.length} carnets trouvés : précise ta recherche (les ${MAX_RESULTATS} premiers sont affichés).`
-    : `${trouves.length} carnet(s) trouvé(s).`;
-  for (const carnet of trouves.slice(0, MAX_RESULTATS)) {
+  // Une recherche regarde dans TOUTE la liste, même les clients déjà vus.
+  const mots = texte.split(/\s+/).filter(Boolean);
+  const trouves = texte
+    ? duBonAgent.filter((c) => sansAccents(c.reference).startsWith(texte) || mots.every((mot) => sansAccents(c.nom).includes(mot)))
+    : duBonAgent.filter(garde[filtre]);
+  document.getElementById("recherche-compte").textContent = carnets.length === 0 ? "" : `${trouves.length} client(s)`;
+  document.getElementById("bouton-plus").className = trouves.length > nombreMontre ? "secondaire" : "secondaire cache";
+  const conteneur = document.getElementById("recherche-resultats");
+  conteneur.innerHTML = "";
+  for (const fiche of trouves.slice(0, nombreMontre)) {
     const ligne = element("div", "ligne-carnet");
     const gauche = element("div");
-    gauche.appendChild(element("div", "nom", `${carnet.numero_carnet} — ${carnet.nom_client}`));
-    gauche.appendChild(element("div", "detail", `${carnet.code_agent} · ${carnet.type_carnet === "bloque" ? "bloqué" : "ordinaire"}${carnet.quartier ? " · " + carnet.quartier : ""}`));
+    gauche.appendChild(element("div", "nom", `${fiche.reference} ${fiche.nom}`));
+    gauche.appendChild(element("div", "detail", resumeDeLaFiche(fiche)));
+    gauche.appendChild(element("div", "detail", [fiche.code_agent, fiche.quartier].filter(Boolean).join(", ")));
     ligne.appendChild(gauche);
-    if (controlesDuJour.has(carnet.numero_carnet)) ligne.appendChild(element("span", "badge ok", "Contrôlé"));
-    ligne.onclick = () => ouvrirCarnet(carnet);
+    if (commences.has(fiche.cle)) ligne.appendChild(element("span", "badge", "Commencé"));
+    else if (vus.has(fiche.cle)) ligne.appendChild(element("span", "badge ok", "Vu"));
+    ligne.setAttribute("role", "button");
+    ligne.tabIndex = 0;
+    ligne.onclick = () => ouvrirCarnet(fiche);
+    ligne.onkeydown = (e) => { if (e.key === "Enter") ouvrirCarnet(fiche); };
     conteneur.appendChild(ligne);
   }
-  if (trouves.length === 0 && /^[0-9]+$/.test(texte)) boutonAbsent.className = "secondaire visible";
 }
 
 function ligneFiche(libelle, valeur) {
@@ -537,172 +657,514 @@ function ligneFiche(libelle, valeur) {
   return ligne;
 }
 
-function ouvrirCarnet(carnet) {
-  carnetOuvert = carnet;
-  document.getElementById("fiche-titre").textContent = `Carnet ${carnet.numero_carnet}`;
+// --- 2. Chez le client -----------------------------------------------------------
+// Le contrôle en cours est gardé dans le téléphone à chaque geste (statut « brouillon »), photos comprises :
+// si l'appli se ferme, la fiche revient comme elle était.
+
+let brouillon = null;
+
+async function ouvrirCarnet(fiche) {
+  const commence = (await listerObjets("controles")).find((c) => c.cle === fiche.cle && c.statut_local === "brouillon");
+  carnetOuvert = fiche;
+  brouillon = commence || {
+    id_local: crypto.randomUUID(), cle: fiche.cle, statut_local: "brouillon", reponses_pages: {}, reponses_points: {},
+    fiche: fiche, valeur: "", observation: "", numero_vu: "", non_vu: false, date_controle: dateDuJour(), heure_controle: heureActuelle(),
+  };
+  document.getElementById("fiche-titre").textContent = `${fiche.reference} ${fiche.nom}`;
   const details = document.getElementById("fiche-details");
   details.innerHTML = "";
-  if (carnet.absent_de_la_liste) {
-    details.appendChild(element("p", "resultat neutre", "Ce carnet n'est pas dans la liste du bureau. Note ce que tu vois : le bureau cherchera pourquoi."));
-  } else {
-    details.appendChild(ligneFiche("Client", carnet.nom_client));
-    if (carnet.telephone) details.appendChild(ligneFiche("Téléphone", carnet.telephone));
-    if (carnet.quartier) details.appendChild(ligneFiche("Quartier", carnet.quartier));
-    details.appendChild(ligneFiche("Agent", `${carnet.code_agent}${carnet.nom_agent ? " — " + carnet.nom_agent : ""}`));
-    details.appendChild(ligneFiche("Type de carnet", carnet.type_carnet === "bloque" ? "Bloqué" : "Ordinaire"));
-    details.appendChild(ligneFiche("Mise", carnet.mise ? `${carnet.mise} F` : "-"));
-    if (carnet.type_carnet !== "bloque") details.appendChild(ligneFiche("Page commencée le", dateLisible(carnet.page_du)));
-    details.appendChild(ligneFiche("Crédit en cours", carnet.credit_restant ? `${carnet.credit_restant} F à rembourser` : "aucun"));
+  if (fiche.note) details.appendChild(element("p", "resultat neutre", fiche.note));
+  if (fiche.telephone) details.appendChild(ligneFiche("Téléphone", fiche.telephone));
+  if (fiche.quartier) details.appendChild(ligneFiche("Quartier", fiche.quartier));
+  if (fiche.code_agent) details.appendChild(ligneFiche("Agent", fiche.code_agent));
+  details.appendChild(ligneFiche("Type de carnet", fiche.type === "bloque" ? "Bloqué" : "Ordinaire"));
+  if (fiche.page_en_cours) {
+    details.appendChild(ligneFiche("Page en cours dans Core", `page ${fiche.page_en_cours.numero}, mise ${francs(fiche.page_en_cours.mise)}`));
+    details.appendChild(ligneFiche("Dernière mise dans Core", dateLisible(fiche.page_en_cours.derniere)));
   }
-
-  document.getElementById("fiche-libelle-valeur").textContent = carnet.type_carnet === "bloque"
-    ? "Montant total versé, lu sur le carnet (F)"
-    : "Cases cochées sur la page en cours du carnet (0 à 31)";
-  document.getElementById("fiche-valeur").value = "";
-  document.getElementById("fiche-observation").value = "";
-  document.getElementById("fiche-non-vu").checked = false;
+  document.getElementById("fiche-bloc-numero").className = fiche.numero && fiche.etat === "actif" ? "cache" : "";
+  // Un carnet bloqué connu se compte page par page, plus haut.
+  document.getElementById("carte-en-cours").className = fiche.type === "bloque" && fiche.pages.length ? "carte cache" : "carte";
+  document.getElementById("fiche-numero-vu").value = brouillon.numero_vu;
+  document.getElementById("fiche-valeur").value = brouillon.valeur;
+  document.getElementById("fiche-observation").value = brouillon.observation;
+  document.getElementById("fiche-non-vu").checked = brouillon.non_vu;
   document.getElementById("fiche-message").textContent = "";
   document.getElementById("fiche-resultat").innerHTML = "";
   document.getElementById("fiche-saisie").className = "visible";
-  basculerNonVu();
-  document.getElementById("carte-recherche").className = "carte cache";
-  document.getElementById("carte-fiche").className = "carte visible";
-  window.scrollTo(0, 0);
+  document.getElementById("fiche-carnet").className = brouillon.non_vu ? "cache" : "visible";
+  dessinerPages();
+  dessinerPoints();
+  await dessinerPhotos();
+  montrerVue("fiche");
 }
 
 function ouvrirCarnetAbsent() {
-  const numero = parseInt(document.getElementById("recherche-texte").value.trim());
-  if (!numero) return;
+  const saisi = document.getElementById("recherche-texte").value.trim();
+  const chiffres = /^[0-9]+$/.test(saisi);
   ouvrirCarnet({
-    numero_carnet: numero, absent_de_la_liste: true, nom_client: "", type_carnet: "ordinaire",
-    code_agent: document.getElementById("recherche-agent").value || null, valeur_logiciel: null,
+    cle: `nouveau:${crypto.randomUUID()}`, numero: null, reference: chiffres ? saisi : "", nom: chiffres ? "" : saisi, telephone: null, quartier: null,
+    code_agent: document.getElementById("recherche-agent").value || null, type: "ordinaire", etat: "a_retrouver", total: 0,
+    note: "Ce carnet n'est pas dans la liste. Écris le nom du client dans la remarque et photographie le carnet.", pages: [], page_en_cours: null, points: [],
+  });
+}
+
+function reponsePage(page) {
+  if (!brouillon.reponses_pages[page.id]) brouillon.reponses_pages[page.id] = { reponse: null, date: "", cases_vues: "" };
+  return brouillon.reponses_pages[page.id];
+}
+
+function boutonsDeChoix(choix, valeur, choisir) {
+  const rangee = element("div", "choix");
+  for (const [cle, titre] of choix) {
+    const bouton = element("button", cle === valeur ? "choisi" : "", titre);
+    bouton.type = "button";
+    bouton.setAttribute("aria-pressed", cle === valeur);
+    bouton.onclick = () => choisir(cle === valeur ? null : cle);
+    rangee.appendChild(bouton);
+  }
+  return rangee;
+}
+
+const CHOIX_PAGE = [["paye", "Déjà payé"], ["pas_paye", "Pas payé"]];
+const CHOIX_POINT = [["oui", "Oui"], ["non", "Non"], ["ne_sait_pas", "Ne sait pas"]];
+
+function champ(libelle, type, valeur, noter, reglages = {}) {
+  const bloc = element("div");
+  const saisie = Object.assign(document.createElement("input"), { type, value: valeur, ...reglages });
+  saisie.id = `champ-${crypto.randomUUID()}`;
+  const titre = element("label", null, libelle);
+  titre.htmlFor = saisie.id;
+  saisie.oninput = () => { noter(saisie.value); garderBrouillon(); };
+  bloc.append(titre, saisie);
+  return bloc;
+}
+
+function dessinerPages() {
+  const { pages, type, total } = carnetOuvert;
+  document.getElementById("carte-pages").className = pages.length ? "carte" : "carte cache";
+  document.getElementById("pages-titre").textContent = type === "bloque" ? "Pages du carnet bloqué" : "Pages pas retirées dans Core";
+  const conteneur = document.getElementById("fiche-pages");
+  conteneur.innerHTML = "";
+  if (!pages.length) return;
+  conteneur.appendChild(ligneFiche(type === "bloque" ? "Épargne dans Core, sans le bonus" : "Total dans Core", francs(total)));
+  if (type !== "bloque" && pages.length > 1) {
+    conteneur.appendChild(element("p", "discret", "La même réponse pour toutes les pages :"));
+    conteneur.appendChild(boutonsDeChoix(CHOIX_PAGE, null, (choix) => {
+      for (const page of pages) reponsePage(page).reponse = choix;
+      garderBrouillon();
+      dessinerPages();
+    }));
+  }
+  for (const page of pages) {
+    const reponse = reponsePage(page);
+    const bloc = element("div", "page-core");
+    const titre = element("div", "titre-page");
+    titre.append(element("span", null, `Page ${page.numero}`), element("span", null, francs(page.montant)));
+    bloc.appendChild(titre);
+    bloc.appendChild(element("div", "discret", `Dans Core : ${page.cases} cases, mise ${francs(page.mise)}, dernière mise le ${dateLisible(page.derniere)}`));
+    const champs = element("div", "deux-champs");
+    if (type !== "bloque") {
+      bloc.appendChild(boutonsDeChoix(CHOIX_PAGE, reponse.reponse, (choix) => { reponse.reponse = choix; garderBrouillon(); dessinerPages(); }));
+      if (reponse.reponse === "paye") champs.appendChild(champ("Payé le (sur le carnet)", "date", reponse.date, (v) => { reponse.date = v; }, { max: dateDuJour() }));
+    }
+    champs.appendChild(champ("Cases vues", "number", reponse.cases_vues, (v) => { reponse.cases_vues = v; }, { inputMode: "numeric", min: 0, max: 31 }));
+    bloc.appendChild(champs);
+    const photo = element("button", "secondaire", `Photo de la page ${page.numero}`);
+    photo.type = "button";
+    photo.onclick = () => photographier(String(page.numero));
+    bloc.appendChild(photo);
+    conteneur.appendChild(bloc);
+  }
+}
+
+function dessinerPoints() {
+  const { points } = carnetOuvert;
+  document.getElementById("carte-points").className = points.length ? "carte" : "carte cache";
+  const conteneur = document.getElementById("fiche-points");
+  conteneur.innerHTML = "";
+  for (const point of points) {
+    const bloc = element("div", "point");
+    bloc.appendChild(element("div", null, point.texte));
+    if (point.question) bloc.appendChild(boutonsDeChoix(CHOIX_POINT, brouillon.reponses_points[point.cle], (choix) => {
+      if (choix) brouillon.reponses_points[point.cle] = choix; else delete brouillon.reponses_points[point.cle];
+      garderBrouillon();
+      dessinerPoints();
+    }));
+    conteneur.appendChild(bloc);
+  }
+}
+
+function garderBrouillon() {
+  if (!brouillon) return Promise.resolve();
+  brouillon.valeur = document.getElementById("fiche-valeur").value.trim();
+  brouillon.observation = document.getElementById("fiche-observation").value.trim();
+  brouillon.numero_vu = document.getElementById("fiche-numero-vu").value.trim();
+  brouillon.non_vu = document.getElementById("fiche-non-vu").checked;
+  return stockerObjet("controles", brouillon).catch(() => {
+    document.getElementById("fiche-message").textContent = "Pas gardé : le téléphone n'a peut-être plus de place. Libère de la place, puis recommence.";
   });
 }
 
 function basculerNonVu() {
-  const nonVu = document.getElementById("fiche-non-vu").checked;
-  document.getElementById("fiche-bloc-valeur").className = nonVu ? "cache" : "visible";
+  document.getElementById("fiche-carnet").className = document.getElementById("fiche-non-vu").checked ? "cache" : "visible";
+  garderBrouillon();
 }
 
 function fermerFiche() {
   carnetOuvert = null;
-  document.getElementById("carte-fiche").className = "carte cache";
-  document.getElementById("carte-recherche").className = "carte visible";
-  document.getElementById("recherche-texte").value = "";
-  afficherResultats();
+  brouillon = null;
+  libererVignettes();
+  montrerVue("liste");
 }
+
+// --- Les photos ------------------------------------------------------------------
+
+const COTE_MAX_PHOTO = 1600;      // les cases et les signatures restent lisibles
+const QUALITE_PHOTO = 0.75;
+let vignettes = [];
+
+function libererVignettes() { vignettes.forEach((adresse) => URL.revokeObjectURL(adresse)); vignettes = []; }
+
+async function photosDuControle(idControle) {
+  return (await listerObjets("photos")).filter((p) => p.id_controle === idControle).sort((a, b) => a.rang - b.rang);
+}
+
+async function dessinerPhotos() {
+  if (!brouillon) return;
+  const photos = await photosDuControle(brouillon.id_local);
+  libererVignettes();
+  const conteneur = document.getElementById("fiche-photos");
+  conteneur.innerHTML = "";
+  for (const photo of photos) {
+    const bloc = element("div", "vignette");
+    const image = element("img");
+    image.src = URL.createObjectURL(photo.image);
+    vignettes.push(image.src);
+    const titre = photo.page ? `Page ${photo.page}` : `Photo ${photo.rang}`;
+    image.alt = titre;
+    const supprimer = element("button", "secondaire", "Supprimer");
+    supprimer.type = "button";
+    supprimer.onclick = async () => {
+      if (!confirm(`Supprimer cette photo (${titre}) ?`)) return;
+      await supprimerObjet("photos", photo.cle);
+      dessinerPhotos();
+    };
+    bloc.append(image, element("span", null, titre), supprimer);
+    conteneur.appendChild(bloc);
+  }
+}
+
+async function garderPhoto(page, donnees) {
+  if (!brouillon) return;
+  const idControle = brouillon.id_local;
+  try {
+    const image = await (await fetch(donnees)).blob();
+    const rang = (await photosDuControle(idControle)).reduce((max, p) => Math.max(max, p.rang), 0) + 1;
+    await garderBrouillon();
+    await stockerObjet("photos", { cle: `${idControle}/${rang}`, id_controle: idControle, rang, page, image, envoyee: false });
+  } catch (erreur) {
+    alert("La photo n'a pas pu être gardée : le téléphone n'a peut-être plus de place.");
+  }
+  await dessinerPhotos();
+}
+
+function photographier(page) {
+  ouvrirAppareil({ coteMax: COTE_MAX_PHOTO, qualite: QUALITE_PHOTO, champ: "photo-telephone", page, recevoir: (photo) => garderPhoto(page, photo) });
+}
+
+let pageDuFichier = "";
+function choisirPhoto(page) { pageDuFichier = page; document.getElementById("photo-galerie").click(); }
+for (const id of ["photo-galerie", "photo-telephone"]) {
+  document.getElementById(id).addEventListener("change", (e) => {
+    const page = pageDuFichier;
+    recevoirFichierPhoto(e.target, COTE_MAX_PHOTO, QUALITE_PHOTO, (photo) => garderPhoto(page, photo));
+  });
+}
+
+// L'appareil photo dans l'appli : le même que dans IMJ Mobile (14/12/2026). L'appli reste devant, Android ne la ferme pas.
+let fluxCamera = null;
+let photoPrise = null;
+let demandePhoto = null;      // { coteMax, qualite, champ, recevoir }
+let numeroOuverture = 0;      // une camera qui s'ouvre apres « Annuler » est refermee tout de suite
+
+function arreterCamera() {
+  numeroOuverture++;
+  if (fluxCamera) fluxCamera.getTracks().forEach(piste => piste.stop());
+  fluxCamera = null;
+  document.getElementById("appareil-video").srcObject = null;
+}
+
+function ouvrirAppareil(demande) {
+  demandePhoto = demande;
+  document.getElementById("appareil").className = "visible";
+  reprendrePhoto();
+}
+
+async function reprendrePhoto() {
+  arreterCamera();
+  photoPrise = null;
+  const ouverture = numeroOuverture;
+  const messageEl = document.getElementById("appareil-message");
+  const declencheur = document.getElementById("appareil-declencheur");
+  const video = document.getElementById("appareil-video");
+  const apercu = document.getElementById("appareil-apercu");
+  const grande = demandePhoto.coteMax > 1000;     // piece ou papier : le texte doit rester lisible
+  apercu.removeAttribute("src");
+  apercu.className = "cache";
+  document.getElementById("appareil-choix").className = "actions cache";
+  document.getElementById("appareil-prise").className = "actions";
+  declencheur.disabled = true;
+  messageEl.textContent = "Ouverture de la caméra... Si le téléphone demande l'autorisation, appuie sur « Autoriser ».";
+  try {
+    const flux = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: "environment" }, width: { ideal: grande ? 2560 : 1280 }, height: { ideal: grande ? 1440 : 960 } },
+    });
+    if (ouverture !== numeroOuverture) { flux.getTracks().forEach(piste => piste.stop()); return; }
+    fluxCamera = flux;
+    video.srcObject = flux;
+    await video.play();
+    if (ouverture !== numeroOuverture) return;
+    declencheur.disabled = false;
+    messageEl.textContent = "Cadre bien, puis appuie sur « Prendre ».";
+  } catch (erreur) {
+    if (ouverture !== numeroOuverture) return;
+    arreterCamera();
+    messageEl.textContent = "La caméra ne s'ouvre pas ici. Appuie en bas sur « Utiliser l'appareil du téléphone » : ce que tu as noté est gardé.";
+  }
+}
+
+function dessinerReduite(source, largeur, hauteur, coteMax, qualite) {
+  const echelle = Math.min(1, coteMax / Math.max(largeur, hauteur));
+  const toile = document.createElement("canvas");
+  toile.width = Math.max(1, Math.round(largeur * echelle));
+  toile.height = Math.max(1, Math.round(hauteur * echelle));
+  toile.getContext("2d").drawImage(source, 0, 0, toile.width, toile.height);
+  const reduite = toile.toDataURL("image/jpeg", qualite);
+  toile.width = 0;      // rend la memoire tout de suite
+  if (!reduite.startsWith("data:image/jpeg")) throw new Error("photo illisible");
+  return reduite;
+}
+
+function declencherPhoto() {
+  const video = document.getElementById("appareil-video");
+  const messageEl = document.getElementById("appareil-message");
+  if (!fluxCamera || !video.videoWidth) return;
+  try {
+    photoPrise = dessinerReduite(video, video.videoWidth, video.videoHeight, demandePhoto.coteMax, demandePhoto.qualite);
+  } catch (erreur) {
+    messageEl.textContent = "La photo n'a pas pu être prise. Essaie encore.";
+    return;
+  }
+  arreterCamera();
+  const apercu = document.getElementById("appareil-apercu");
+  apercu.src = photoPrise;
+  apercu.className = "visible";
+  document.getElementById("appareil-prise").className = "actions cache";
+  document.getElementById("appareil-choix").className = "actions";
+  messageEl.textContent = "La photo est bien nette ?";
+}
+
+function fermerAppareil(photo) {
+  arreterCamera();
+  const demande = demandePhoto;
+  demandePhoto = null;
+  photoPrise = null;
+  document.getElementById("appareil-apercu").removeAttribute("src");
+  document.getElementById("appareil").className = "cache";
+  if (photo && demande) demande.recevoir(photo);
+}
+
+function utiliserAppareilDuTelephone() {
+  const champ = demandePhoto && document.getElementById(demandePhoto.champ);
+  if (demandePhoto) pageDuFichier = demandePhoto.page;
+  fermerAppareil(null);
+  if (champ) { champ.value = ""; champ.click(); }
+}
+
+// Une camera ouverte derriere une autre appli prend de la memoire pour rien : fermee, puis rouverte au retour.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (fluxCamera) arreterCamera();
+  } else if (demandePhoto && !photoPrise && !fluxCamera) {
+    reprendrePhoto();
+  }
+});
+
+// Photo de la galerie ou de l'appareil du telephone : reduite sans passer par une copie entiere en texte.
+function reduireFichierPhoto(fichier, coteMax, qualite) {
+  return new Promise((resolve, reject) => {
+    const adresse = URL.createObjectURL(fichier);
+    const image = new Image();
+    image.onload = () => {
+      try {
+        resolve(dessinerReduite(image, image.naturalWidth, image.naturalHeight, coteMax, qualite));
+      } catch (erreur) {
+        reject(erreur);
+      }
+      URL.revokeObjectURL(adresse);
+    };
+    image.onerror = () => { URL.revokeObjectURL(adresse); reject(new Error("photo illisible")); };
+    image.src = adresse;
+  });
+}
+
+async function recevoirFichierPhoto(champ, coteMax, qualite, recevoir) {
+  let illisibles = 0;
+  for (const fichier of [...champ.files]) {      // une par une : plusieurs grandes photos ouvertes ensemble rempliraient la memoire
+    try {
+      await recevoir(await reduireFichierPhoto(fichier, coteMax, qualite));
+    } catch (erreur) {
+      illisibles++;
+    }
+  }
+  champ.value = "";     // ne garde pas les grandes photos en memoire
+  if (illisibles) alert(illisibles === 1 ? "Une photo ne peut pas être lue. Reprends-la." : `${illisibles} photos ne peuvent pas être lues. Reprends-les.`);
+}
+
+// --- Enregistrer -------------------------------------------------------------------
 
 let controleEnCours = false;
 
 async function enregistrerControle() {
   // Un seul enregistrement à la fois, même si le bouton est touché deux fois.
-  if (controleEnCours) return;
+  if (controleEnCours || !brouillon) return;
   controleEnCours = true;
   try {
     await enregistrerControleInterne();
+  } catch (erreur) {
+    document.getElementById("fiche-message").textContent = "Pas enregistré : le téléphone n'a peut-être plus de place. Libère de la place, puis appuie encore.";
   } finally {
     controleEnCours = false;
   }
 }
 
+function casesOuRien(texte) {
+  if (texte === "" || texte === null || texte === undefined) return null;
+  const nombre = Number(texte);
+  return Number.isInteger(nombre) && nombre >= 0 && nombre <= 31 ? nombre : NaN;
+}
+
 async function enregistrerControleInterne() {
   const messageEl = document.getElementById("fiche-message");
   messageEl.textContent = "";
-  const carnet = carnetOuvert;
-  if (!carnet) return;
+  await garderBrouillon();
+  const fiche = carnetOuvert;
+  const photos = await photosDuControle(brouillon.id_local);
+  const nonVu = brouillon.non_vu;
 
-  const nonVu = document.getElementById("fiche-non-vu").checked;
-  const observation = document.getElementById("fiche-observation").value.trim();
-  const saisie = document.getElementById("fiche-valeur").value.trim();
-  let valeurVue = null;
-
-  if (!nonVu) {
-    if (!/^[0-9]+$/.test(saisie)) {
-      messageEl.textContent = "Tape ce que tu vois sur le carnet (un nombre), ou coche la case si le client ne l'a pas montré.";
-      return;
-    }
-    valeurVue = parseInt(saisie);
-    if (carnet.type_carnet !== "bloque" && valeurVue > 31) {
-      messageEl.textContent = "Une page de carnet a 31 cases : le nombre ne peut pas dépasser 31.";
-      return;
-    }
-  }
-  if ((nonVu || carnet.absent_de_la_liste) && !observation) {
-    messageEl.textContent = "Écris une observation : pourquoi le carnet n'a pas été vu, ou le nom du client pour un carnet absent de la liste.";
+  const valeurVue = nonVu ? null : casesOuRien(brouillon.valeur);
+  const pages = nonVu ? [] : fiche.pages.map((page) => {
+    const r = reponsePage(page);
+    return {
+      id: page.id, numero: page.numero, cases_core: page.cases, montant: page.montant, mise: page.mise,
+      reponse: r.reponse, date: r.reponse === "paye" ? r.date || null : null, cases_vues: casesOuRien(r.cases_vues),
+    };
+  });
+  if (Number.isNaN(valeurVue) || pages.some((p) => Number.isNaN(p.cases_vues))) {
+    messageEl.textContent = "Une page de carnet a 31 cases : tape un nombre de 0 à 31.";
     return;
   }
+  const repondues = pages.filter((p) => p.reponse || p.cases_vues !== null);
+  const reponses = fiche.points.filter((p) => brouillon.reponses_points[p.cle])
+    .map((p) => ({ cle: p.cle, texte: p.texte, reponse: brouillon.reponses_points[p.cle] }));
+  if (nonVu && !brouillon.observation) {
+    messageEl.textContent = "Écris dans la remarque pourquoi le carnet n'a pas été montré.";
+    return;
+  }
+  if (!nonVu && valeurVue === null && !repondues.length && !reponses.length && !photos.length && !brouillon.observation) {
+    messageEl.textContent = "Note au moins une chose : une réponse, des cases, une photo ou une remarque.";
+    return;
+  }
+  if (!fiche.nom && !brouillon.observation) {
+    messageEl.textContent = "Écris le nom du client dans la remarque.";
+    return;
+  }
+  const oubliees = pages.length - repondues.length;
+  if (!nonVu && oubliees > 0 && !confirm(`${oubliees} page(s) sans réponse. Enregistrer quand même ?`)) return;
 
-  const dejaFait = (await listerObjets("controles")).find((c) => c.numero_carnet === carnet.numero_carnet && c.date_controle === dateDuJour());
-  if (dejaFait && !confirm("Ce carnet a déjà été contrôlé aujourd'hui. Enregistrer un deuxième contrôle ?")) return;
-
+  const page = fiche.page_en_cours;
   const controle = {
-    id_local: crypto.randomUUID(),
-    code_controleur: sessionCourante.code,
-    nom_controleur: sessionCourante.nom,
-    date_controle: dateDuJour(),
-    heure_controle: heureActuelle(),
-    numero_carnet: carnet.numero_carnet,
-    code_agent: carnet.code_agent || null,
-    nom_client: carnet.nom_client || null,
-    type_carnet: carnet.type_carnet,
-    valeur_logiciel: carnet.valeur_logiciel === undefined ? null : carnet.valeur_logiciel,
-    valeur_vue: valeurVue,
-    carnet_vu: !nonVu,
-    observation: observation || null,
-    statut_local: "en_attente",
+    id_local: brouillon.id_local, cle: fiche.cle, statut_local: "en_attente", nombre_photos: photos.length,
+    corps: {
+      id_local: brouillon.id_local, code_controleur: sessionCourante.code, nom_controleur: sessionCourante.nom,
+      date_controle: dateDuJour(), heure_controle: heureActuelle(),
+      numero_carnet: fiche.numero || null, reference: brouillon.numero_vu || fiche.reference || "sans numéro",
+      code_agent: fiche.code_agent || null, nom_client: fiche.nom || null, type_carnet: fiche.type,
+      // Un carnet bloqué se compare page par page, pas sur la page en cours.
+      valeur_logiciel: valeurVue !== null && page && page.cases !== undefined ? page.cases : null,
+      valeur_vue: valeurVue, carnet_vu: !nonVu, observation: brouillon.observation || null,
+      pages: repondues, reponses,
+      photos: photos.map((p) => ({ nom: `${sessionCourante.code}/${brouillon.id_local}/${p.rang}.jpg`, page: p.page })),
+    },
   };
   await stockerObjet("controles", controle);
-
-  // Le chiffre du logiciel n'est montré qu'après la saisie, pour que le
-  // contrôleur compte d'abord ce qu'il voit.
+  brouillon = null;
+  libererVignettes();
+  // Le nombre de cases de Core pour la page en cours n'est montré qu'après, pour compter d'abord sur le carnet.
   document.getElementById("fiche-saisie").className = "cache";
   const resultat = document.getElementById("fiche-resultat");
   resultat.innerHTML = "";
   resultat.appendChild(blocResultat(controle));
+  window.scrollTo(0, 0);
   await rafraichirControles();
 }
 
-function ecartDe(controle) {
-  if (!controle.carnet_vu || controle.valeur_vue === null || controle.valeur_logiciel === null) return null;
-  return controle.valeur_vue - controle.valeur_logiciel;
+function ecartDe(corps) {
+  if (!corps.carnet_vu || corps.valeur_vue === null || corps.valeur_logiciel === null) return null;
+  return corps.valeur_vue - corps.valeur_logiciel;
 }
 
-function blocResultat(controle) {
-  const ecart = ecartDe(controle);
-  const u = unite(controle.type_carnet);
-  if (!controle.carnet_vu) return element("div", "resultat neutre", "Contrôle enregistré : carnet non présenté par le client.");
-  if (ecart === null) return element("div", "resultat neutre", `Contrôle enregistré : ${controle.valeur_vue} ${u} sur le carnet. Le logiciel ne connaît pas ce carnet.`);
-  if (ecart === 0) return element("div", "resultat conforme", `Contrôle enregistré. Carnet : ${controle.valeur_vue} ${u} — logiciel : ${controle.valeur_logiciel} ${u}. Aucun écart.`);
-  const sens = ecart > 0 ? "Le carnet montre PLUS que le logiciel." : "Le carnet montre MOINS que le logiciel.";
-  return element("div", "resultat ecart", `Contrôle enregistré. Carnet : ${controle.valeur_vue} ${u} — logiciel : ${controle.valeur_logiciel} ${u}. Écart : ${ecart > 0 ? "+" : ""}${ecart} ${u}. ${sens} Demande au client la date de sa dernière mise et note-la.`);
+function blocResultat({ corps, nombre_photos }) {
+  const ecart = ecartDe(corps);
+  const debut = `Enregistré dans le téléphone, avec ${nombre_photos} photo(s). `;
+  if (!corps.carnet_vu) return element("div", "resultat neutre", `${debut}Carnet pas montré.`);
+  if (ecart === null) return element("div", "resultat conforme", debut);
+  if (ecart === 0) return element("div", "resultat conforme", `${debut}Page en cours : ${corps.valeur_vue} cases, comme dans Core.`);
+  return element("div", "resultat ecart", `${debut}Page en cours : ${corps.valeur_vue} cases sur le carnet, ${corps.valeur_logiciel} dans Core. ` +
+    "Les mises des derniers jours ne sont peut-être pas encore saisies.");
 }
 
 // --- 3. Envoyer au bureau ------------------------------------------------------
 
+// Les contrôles faits avec l'écran d'avant (sans fiche ni photo) gardent leur place et partent comme les autres.
+async function reprendreAnciensControles() {
+  for (const ancien of await listerObjets("controles")) {
+    if (ancien.corps || ancien.statut_local === "brouillon") continue;
+    const { statut_local, ...corps } = ancien;
+    await stockerObjet("controles", { id_local: ancien.id_local, cle: `ancien:${ancien.numero_carnet}`, statut_local, nombre_photos: 0,
+      corps: { ...corps, reference: String(ancien.numero_carnet) } });
+  }
+}
+
 async function nettoyerVieuxControles() {
-  const limite = new Date(Date.now() - JOURS_GARDES * 24 * 3600 * 1000);
-  const dateLimite = `${limite.getFullYear()}-${deuxChiffres(limite.getMonth() + 1)}-${deuxChiffres(limite.getDate())}`;
+  const limite = (jours) => dateLocale(new Date(Date.now() - jours * 24 * 3600 * 1000));
   for (const controle of await listerObjets("controles")) {
-    if (controle.statut_local === "envoye" && controle.date_controle < dateLimite) await supprimerObjet("controles", controle.id_local);
+    if (controle.statut_local !== "envoye") continue;
+    if (controle.corps.date_controle < limite(JOURS_PHOTOS_GARDEES)) {
+      for (const photo of await photosDuControle(controle.id_local)) await supprimerObjet("photos", photo.cle);
+    }
+    if (controle.corps.date_controle < limite(JOURS_GARDES)) await supprimerObjet("controles", controle.id_local);
   }
 }
 
 async function rafraichirControles() {
-  const tous = (await listerObjets("controles")).sort((a, b) => (a.date_controle + a.heure_controle < b.date_controle + b.heure_controle ? 1 : -1));
+  const tous = (await listerObjets("controles")).filter((c) => c.statut_local !== "brouillon")
+    .sort((a, b) => (a.corps.date_controle + a.corps.heure_controle < b.corps.date_controle + b.corps.heure_controle ? 1 : -1));
   const enAttente = tous.filter((c) => c.statut_local !== "envoye");
-  const duJour = tous.filter((c) => c.date_controle === dateDuJour());
-  const ecartsDuJour = duJour.filter((c) => ecartDe(c) !== null && ecartDe(c) !== 0).length;
-  document.getElementById("controles-resume").textContent =
-    `Aujourd'hui : ${duJour.length} carnet(s) contrôlé(s), ${ecartsDuJour} avec un écart. À envoyer : ${enAttente.length}.`;
-
+  const duJour = tous.filter((c) => c.corps.date_controle === dateDuJour());
+  document.getElementById("vers-envoi").textContent = enAttente.length ? `Envoyer (${enAttente.length})` : "Envoyer";
+  document.getElementById("controles-resume").textContent = `Aujourd'hui : ${duJour.length} client(s) vu(s). À envoyer : ${enAttente.length}.`;
   const conteneur = document.getElementById("controles-liste");
   conteneur.innerHTML = "";
-  for (const controle of tous.filter((c) => c.statut_local !== "envoye" || c.date_controle === dateDuJour())) {
+  for (const controle of tous.filter((c) => c.statut_local !== "envoye" || c.corps.date_controle === dateDuJour())) {
+    const { corps } = controle;
     const ligne = element("div", "ligne-controle");
-    const ecart = ecartDe(controle);
-    let detail = "non présenté";
-    if (controle.carnet_vu) detail = ecart === null ? `${controle.valeur_vue} ${unite(controle.type_carnet)}` : (ecart === 0 ? "aucun écart" : `écart ${ecart > 0 ? "+" : ""}${ecart}`);
-    ligne.appendChild(element("span", null, `${controle.heure_controle} · carnet ${controle.numero_carnet} · ${detail}`));
+    const gauche = element("div");
+    gauche.appendChild(element("div", null, `${corps.reference} ${corps.nom_client || ""}`));
+    gauche.appendChild(element("div", "discret", `${corps.heure_controle}, ${controle.nombre_photos} photo(s)${corps.carnet_vu ? "" : ", carnet pas montré"}`));
+    ligne.appendChild(gauche);
     const droite = element("span");
     droite.style.display = "flex";
     droite.style.alignItems = "center";
@@ -712,10 +1174,10 @@ async function rafraichirControles() {
       droite.appendChild(element("span", "badge", "À envoyer"));
       const supprimer = element("button", "rouge petit", "Suppr.");
       supprimer.onclick = async () => {
-        if (!confirm(`Supprimer le contrôle du carnet ${controle.numero_carnet} (pas encore envoyé) ?`)) return;
+        if (!confirm(`Supprimer le contrôle de ${corps.reference} ${corps.nom_client || ""} et ses photos (pas encore envoyé) ?`)) return;
+        for (const photo of await photosDuControle(controle.id_local)) await supprimerObjet("photos", photo.cle);
         await supprimerObjet("controles", controle.id_local);
         rafraichirControles();
-        afficherResultats();
       };
       droite.appendChild(supprimer);
     }
@@ -738,59 +1200,51 @@ async function envoyerAuBureau() {
   }
 }
 
+// Les photos partent d'abord, une par une ; la fiche seulement quand elles sont toutes arrivées.
+// Une coupure ne recommence donc pas à zéro, et le bureau ne reçoit jamais une fiche sans ses photos.
+async function envoyerUnControle(controle, jeton) {
+  const entetes = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${jeton}` };
+  for (const photo of await photosDuControle(controle.id_local)) {
+    if (photo.envoyee) continue;
+    const nom = `${controle.corps.code_controleur}/${controle.id_local}/${photo.rang}.jpg`;
+    const reponse = await fetchAvecDelai(`${SUPABASE_URL}/storage/v1/object/photos_controles/${nom}`, {
+      method: "POST", headers: { ...entetes, "Content-Type": "image/jpeg" }, body: photo.image,
+    }, 60000);
+    if (!reponse.ok && !/duplicate|already exists/i.test(await reponse.text())) return false;
+    photo.envoyee = true;
+    await stockerObjet("photos", photo);
+  }
+  const reponse = await fetchAvecDelai(`${SUPABASE_URL}/rest/v1/controles_terrain?on_conflict=id_local`, {
+    method: "POST", headers: { ...entetes, "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal" },
+    body: JSON.stringify(controle.corps),
+  }, 30000);
+  return reponse.ok || reponse.status === 409;      // 409 : déjà arrivé (envoi précédent coupé avant la réponse)
+}
+
 async function envoyerLesControles() {
   const messageEl = document.getElementById("envoi-message");
-  messageEl.className = "succes";
-  const enAttente = (await listerObjets("controles")).filter((c) => c.statut_local !== "envoye");
-  if (enAttente.length === 0) {
-    messageEl.textContent = "Rien à envoyer : tout est déjà au bureau.";
-    return;
-  }
-  messageEl.textContent = "Envoi en cours...";
-
-  let jeton = null;
-  try { jeton = await obtenirJeton(); } catch (erreur) { jeton = undefined; }
-  if (jeton === undefined) {
-    messageEl.className = "erreur";
-    messageEl.textContent = `Pas de connexion Internet : ${enAttente.length} contrôle(s) restent dans le téléphone. Réessaie au bureau.`;
-    return;
-  }
-  if (jeton === null) {
-    messageEl.className = "erreur";
-    messageEl.textContent = "Ta connexion a expiré : déconnecte-toi puis reconnecte-toi avec Internet. Tes contrôles restent dans le téléphone.";
-    return;
-  }
-
+  const dire = (texte, erreur) => { messageEl.className = erreur ? "erreur" : "succes"; messageEl.textContent = texte; };
+  const enAttente = (await listerObjets("controles")).filter((c) => c.statut_local === "en_attente");
+  if (enAttente.length === 0) { dire("Rien à envoyer : tout est déjà au bureau."); return; }
+  dire("Envoi en cours...");
   let envoyes = 0;
-  let echecs = 0;
   for (const controle of enAttente) {
-    const { statut_local, ...corps } = controle;
-    try {
-      const reponse = await fetchAvecDelai(`${SUPABASE_URL}/rest/v1/controles_terrain?on_conflict=id_local`, {
-        method: "POST",
-        headers: {
-          apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${jeton}`,
-          "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal",
-        },
-        body: JSON.stringify(corps),
-      }, 30000);
-      // 409 : le bureau a déjà ce contrôle (envoi précédent coupé avant la réponse).
-      if (reponse.ok || reponse.status === 409) {
-        controle.statut_local = "envoye";
-        await stockerObjet("controles", controle);
-        envoyes++;
-      } else {
-        echecs++;
-      }
-    } catch (erreur) {
-      echecs++;
+    let jeton;
+    try { jeton = await obtenirJeton(); } catch (erreur) { jeton = undefined; }
+    if (jeton === undefined) { dire(`Pas de connexion Internet. Envoyés : ${envoyes}. Restent dans le téléphone : ${enAttente.length - envoyes}.`, true); break; }
+    if (jeton === null) { dire("Ta connexion a expiré : déconnecte-toi puis reconnecte-toi avec Internet. Tes contrôles restent dans le téléphone.", true); break; }
+    dire(`Envoi en cours : ${controle.corps.reference} ${controle.corps.nom_client || ""}...`);
+    let parti = false;
+    try { parti = await envoyerUnControle(controle, jeton); } catch (erreur) { /* réseau coupé : reste à envoyer */ }
+    if (parti) {
+      controle.statut_local = "envoye";
+      await stockerObjet("controles", controle);
+      envoyes++;
     }
+    const restent = enAttente.length - envoyes;
+    dire(restent ? `${envoyes} envoyé(s), ${restent} pas encore parti(s) : ils restent dans le téléphone, réessaie.` : `${envoyes} contrôle(s) envoyé(s) au bureau.`, restent > 0);
   }
-  if (echecs > 0) messageEl.className = "erreur";
-  messageEl.textContent = echecs > 0
-    ? `${envoyes} contrôle(s) envoyé(s), ${echecs} pas encore parti(s) : ils restent dans le téléphone, réessaie.`
-    : `${envoyes} contrôle(s) envoyé(s) au bureau.`;
-  rafraichirControles();
+  await rafraichirControles();
 }
 
 // --- Démarrage -----------------------------------------------------------------

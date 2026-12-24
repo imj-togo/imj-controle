@@ -6,7 +6,7 @@
 // Les appels a Supabase (autre adresse) ne sont JAMAIS touches ni gardes.
 // Les saisies en attente sont dans les bases du telephone (IndexedDB), pas ici :
 // une mise a jour de ce fichier ne les touche pas.
-const CACHE = "imj-controle-terrain-v4";
+const CACHE = "imj-controle-terrain-v5";
 const FICHIERS = ["index.html", "reprise.html", "controle.html", "manifest-controle.json", "logo.png"];
 
 self.addEventListener("install", (evenement) => {
