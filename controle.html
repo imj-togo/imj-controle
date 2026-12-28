@@ -124,6 +124,7 @@ else document.documentElement.classList.add("integre");
   .moins { color: #B3152E; font-weight: 600; white-space: nowrap; }
   .propose { background: #E8F0FE; color: #0B3A8F; border-radius: 10px; padding: 12px; margin-top: 12px; font-size: 14px; line-height: 1.5; }
   .propose button { margin-top: 10px; }
+  #comptes-totaux .fiche-ligne > :last-child, #jour-details .fiche-ligne > :last-child { white-space: nowrap; }
   details summary { cursor: pointer; padding: 6px 0; color: #0548B3; font-size: 15px; font-weight: 600; }
   .point { font-size: 14px; line-height: 1.45; padding: 10px 0; border-bottom: 1px solid #E4E9F0; }
   #appareil { position: fixed; inset: 0; z-index: 60; background: #000000; color: white; }
@@ -1399,6 +1400,31 @@ function calculDuJour(x) {
   return { note, remis, notees, venues, reste };
 }
 
+// Un agent cotise parfois la veille et finit le lendemain : l'argent qui manque un jour peut être dans la remise d'avant
+// ou d'après. On passe les jours où il manquait aussi, et on s'arrête à un jour juste.
+function joursVoisins(x) {
+  const jours = joursComptes().filter((v) => !v.ajoute);
+  const ici = jours.findIndex((v) => v.j === x.j);
+  const chercher = (sens) => {
+    for (let i = ici + sens; ici >= 0 && jours[i]; i += sens) {
+      const v = jours[i];
+      const remis = noteDuJour(v.j).remis !== null ? noteDuJour(v.j).remis : v.remis;
+      if (remis === null || remis === v.du) return null;
+      if (remis > v.du) {
+        const { reste } = calculDuJour(v);
+        return reste > 0 ? { j: v.j, reste } : null;
+      }
+    }
+    return null;
+  };
+  return [chercher(-1), chercher(1)].filter(Boolean);
+}
+
+function aUneIdee(x, calcul) {
+  if (calcul.note.propose || !calcul.reste) return false;      // déjà répondu, jour juste, ou somme remise pas connue
+  return Boolean(x.proposition) || (calcul.reste < 0 && joursVoisins(x).length > 0);
+}
+
 function texteDuReste(reste) {
   if (reste === null) return "Somme remise ?";
   return reste === 0 ? "Juste" : `${francs(Math.abs(reste))} ${reste > 0 ? "en plus" : "en moins"}`;
@@ -1457,7 +1483,7 @@ function dessinerEnsemble() {
     const ligne = element("div", "ligne-carnet");
     const gauche = element("div");
     gauche.appendChild(element("div", "nom", jourLong(x.j)));
-    const details = [calcul.note.sommes.length && `${calcul.note.sommes.length} somme(s) notée(s)`, calcul.note.remarque && "remarque", x.proposition && !calcul.note.propose && calcul.reste !== 0 && "j'ai une idée"];
+    const details = [calcul.note.sommes.length && `${calcul.note.sommes.length} somme(s) notée(s)`, calcul.note.remarque && "remarque", aUneIdee(x, calcul) && "j'ai une idée"];
     gauche.appendChild(element("div", "detail", details.filter(Boolean).join(", ")));
     ligne.append(gauche, element("span", couleurDuReste(calcul.reste), texteDuReste(calcul.reste)));
     ligne.setAttribute("role", "button");
@@ -1484,7 +1510,7 @@ function sommePeutEtreLaissee() {
 function viderSomme() {
   motifChoisi = null;
   for (const id of ["somme-montant", "somme-client"]) document.getElementById(id).value = "";
-  document.getElementById("somme-clients").innerHTML = "";
+  for (const id of ["somme-clients", "somme-de-jour"]) document.getElementById(id).innerHTML = "";      // le jour proposé se recalcule
 }
 
 function direSomme(texte, erreur) {
@@ -1551,7 +1577,7 @@ function dessinerJour() {
 
   const propose = document.getElementById("jour-propose");
   propose.innerHTML = "";
-  if (x.proposition && !calcul.note.propose && calcul.reste !== 0) propose.appendChild(blocProposition(x));
+  if (aUneIdee(x, calcul)) propose.appendChild(x.proposition ? blocProposition(x) : blocVoisins(x, calcul));
 
   const motifs = document.getElementById("somme-motifs");
   motifs.innerHTML = "";
@@ -1573,8 +1599,9 @@ function dessinerChoixDuJour() {
   choix.innerHTML = "";
   const jours = joursComptes().filter((x) => x.j !== jourOuvert).map((x) => ({ x, reste: calculDuJour(x).reste }));
   for (const { x, reste } of jours) choix.appendChild(new Option(reste < 0 ? `${jourLong(x.j)} : ${texteDuReste(reste)}` : jourLong(x.j), x.j));
-  // D'abord le jour d'avant le plus proche où il manque de l'argent.
-  const manque = jours.filter(({ x, reste }) => reste < 0 && x.j < jourOuvert).pop() || jours.find(({ reste }) => reste < 0);
+  // D'abord le jour le plus proche où il manque de l'argent, avant ou après.
+  const loin = ({ x }) => Math.abs(new Date(x.j) - new Date(jourOuvert));
+  const manque = jours.filter(({ reste }) => reste < 0).sort((a, b) => loin(a) - loin(b) || (a.x.j < b.x.j ? -1 : 1))[0];
   choix.value = jours.some(({ x }) => x.j === avant) && avant ? avant : (manque || jours[0]).x.j;
 }
 
@@ -1587,6 +1614,7 @@ function ligneDuRemis(x, calcul) {
   corriger.type = "button";
   corriger.onclick = () => {
     droite.innerHTML = "";
+    droite.style.whiteSpace = "normal";      // le bouton « Garder » passe sous le champ
     const saisie = Object.assign(document.createElement("input"), { type: "number", inputMode: "numeric", min: 0, value: calcul.remis === null ? "" : calcul.remis });
     saisie.setAttribute("aria-label", "Somme remise ce jour");
     const garder = element("button", "petit", "Garder");
@@ -1631,6 +1659,7 @@ function blocProposition(x) {
   const non = element("button", "secondaire", "Non");
   oui.type = non.type = "button";
   const repondre = async (reponse) => {
+    oui.disabled = non.disabled = true;
     modifierJour(x.j).propose = reponse;
     if (reponse === "oui") {
       if (x.proposition.remis) modifierJour(x.j).remis = x.proposition.remis;
@@ -1646,6 +1675,30 @@ function blocProposition(x) {
   non.onclick = () => repondre("non");
   boutons.append(oui, non);
   bloc.appendChild(boutons);
+  return bloc;
+}
+
+// L'argent manquant était avec la remise d'un autre jour : noté sur ce jour-là, jamais plus que ce qu'il a en trop.
+function blocVoisins(x, calcul) {
+  const manque = -calcul.reste;
+  const bloc = element("div", "propose", `Il manque ${francs(manque)}. Elle cotise parfois la veille et finit le lendemain : cet argent était avec la remise de quel jour ?`);
+  const ajouter = (classe, titre, repondre) => {
+    const bouton = element("button", classe, titre);
+    bouton.type = "button";
+    bouton.onclick = async () => {
+      bloc.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      repondre();
+      await garderComptes();
+      dessinerJour();
+    };
+    bloc.appendChild(bouton);
+  };
+  for (const v of joursVoisins(x)) {
+    ajouter(null, `${jourLong(v.j)} (${francs(v.reste)} en plus)`, () => {
+      modifierJour(v.j).sommes.push({ id: crypto.randomUUID(), motif: "autre_jour", somme: Math.min(manque, v.reste), client: "", de_jour: x.j });
+    });
+  }
+  ajouter("secondaire", "Non, pas un autre jour", () => { modifierJour(x.j).propose = "non"; });
   return bloc;
 }
 
@@ -1716,7 +1769,7 @@ function contenuDesComptes() {
     const ajouter = (cle, texte, donnees) => lignes.push({ cle: `${x.j}:${cle}`, texte: `${jourCourt(x.j)} : ${texte}`, reponse: "oui", jour: x.j, ...donnees });
     if (note.remis !== null) ajouter("remis", `elle a remis ${francs(note.remis)}${x.remis === null ? "" : ` (et pas ${francs(x.remis)})`}`, { quoi: "remis", somme: note.remis });
     for (const s of note.sommes) ajouter(s.id, `${libelleSomme(s)}, ${francs(s.somme)}`, { quoi: s.motif, somme: s.somme, client: s.client, de_jour: s.de_jour });
-    if (note.propose === "non") ajouter("propose", "la proposition n'est pas juste", { quoi: "propose_non" });
+    if (note.propose === "non") ajouter("propose", x.proposition ? "la proposition n'est pas juste" : "l'argent qui manque n'est pas avec un autre jour", { quoi: "propose_non" });
     if (note.remarque) ajouter("remarque", note.remarque, { quoi: "remarque" });
   }
   return lignes;
